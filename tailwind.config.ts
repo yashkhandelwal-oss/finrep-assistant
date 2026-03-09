@@ -8,13 +8,16 @@ export default {
     container: {
       center: true,
       padding: "2rem",
-      screens: {
-        "2xl": "1400px",
-      },
+      screens: { "2xl": "1400px" },
     },
     extend: {
+      fontFamily: {
+        lora: ['Lora', 'serif'],
+        inter: ['Inter', 'sans-serif'],
+      },
       colors: {
         border: "hsl(var(--border))",
+        "border-strong": "hsl(var(--border-strong))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
@@ -47,6 +50,31 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        "bg-surface": "hsl(var(--bg-surface))",
+        "bg-elevated": "hsl(var(--bg-elevated))",
+        "bg-input": "hsl(var(--bg-input))",
+        "fr-green": "hsl(var(--green))",
+        "fr-green-light": "hsl(var(--green-light))",
+        "fr-green-mid": "hsl(var(--green-mid))",
+        "text-primary": "hsl(var(--text-primary))",
+        "text-secondary": "hsl(var(--text-secondary))",
+        "text-disabled": "hsl(var(--text-disabled))",
+        "text-green": "hsl(var(--text-green))",
+        "fr-amber": "hsl(var(--amber))",
+        "fr-amber-light": "hsl(var(--amber-light))",
+        "fr-amber-border": "hsl(var(--amber-border))",
+        "fr-red": "hsl(var(--red))",
+        "fr-red-light": "hsl(var(--red-light))",
+        "fr-red-border": "hsl(var(--red-border))",
+        "fr-blue": "hsl(var(--blue))",
+        "fr-blue-light": "hsl(var(--blue-light))",
+        "fr-blue-border": "hsl(var(--blue-border))",
+        "excel-header": "hsl(var(--excel-header))",
+        "excel-border": "hsl(var(--excel-border))",
+        "excel-selected": "hsl(var(--excel-selected))",
+        "excel-green": "hsl(var(--excel-green))",
+        "inject-bg": "hsl(var(--inject-bg))",
+        "inject-border": "hsl(var(--inject-border))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -65,20 +93,12 @@ export default {
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
         },
       },
       animation: {

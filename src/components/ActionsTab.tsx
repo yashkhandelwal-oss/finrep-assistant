@@ -1,317 +1,206 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import {
+  ListPlus, Users, TableProperties, TrendingUp, ShieldAlert,
+  Landmark, Search, ChevronDown, LayoutGrid, Clock,
+} from "lucide-react";
 
-const topics = [
-  "Revenue Recognition", "Goodwill / Intangibles", "Leases (ASC 842)",
-  "Stock Compensation (ASC 718)", "Income Tax (ASC 740)", "Segment Reporting (ASC 280)",
-  "Fair Value (ASC 820)", "Business Combinations (ASC 805)",
+const templates = [
+  {
+    id: "custom",
+    icon: ListPlus,
+    title: "Custom Prompts",
+    desc: "Create your own analysis queries",
+  },
+  {
+    id: "mda",
+    icon: Users,
+    title: "MD&A Benchmarking",
+    desc: "Summarization of financials, growth factors, guidance & more",
+  },
+  {
+    id: "pay",
+    icon: TableProperties,
+    title: "Pay vs Performance Benchmarking",
+    desc: "Comparative analysis of executive compensation and pay-for-performance versus peers",
+  },
+  {
+    id: "revenue",
+    icon: TrendingUp,
+    title: "Revenue Benchmarking",
+    desc: "Summarization of financials, growth factors, guidance & more",
+  },
+  {
+    id: "risk",
+    icon: ShieldAlert,
+    title: "Risk Factor Benchmarking",
+    desc: "Summarization of financials, growth factors, guidance & more",
+  },
+  {
+    id: "accounting",
+    icon: Landmark,
+    title: "Significant Accounting Policies Benchmarking",
+    desc: "Summarization of financials, growth factors, guidance & more",
+  },
 ];
 
-const peers = ["MSFT", "ORCL", "SAP", "ADBE", "CRM", "INTU", "NOW"];
-
-const scanChecks = [
-  "YoY movement vs. revenue growth",
-  "Margin compression detection",
-  "Disclosure gap (no MD&A language found)",
-  "Prior period consistency check",
-  "SEC comment pattern match",
+const sampleReports = [
+  {
+    id: 1,
+    title: "Goodwill Impairment Peer Comparison",
+    template: "MD&A Benchmarking",
+    date: "2h ago",
+    peers: ["MSFT", "ORCL", "SAP"],
+  },
+  {
+    id: 2,
+    title: "R&D Expense Disclosure Analysis",
+    template: "Risk Factor Benchmarking",
+    date: "Yesterday",
+    peers: ["GOOGL", "AMZN", "META"],
+  },
+  {
+    id: 3,
+    title: "Revenue Recognition Benchmarks",
+    template: "Revenue Benchmarking",
+    date: "3 days ago",
+    peers: ["ADBE", "CRM", "NOW"],
+  },
 ];
 
-const varianceResults = [
-  { cell: "E6", severity: "MATERIAL", color: "red" as const, desc: "R&D expense growth (24.8%) significantly outpaces revenue growth (10.0%). SEC may request additional MD&A disclosure." },
-  { cell: "E8", severity: "REVIEW", color: "amber" as const, desc: "Intangibles decline of -15.1% without corresponding impairment disclosure language detected." },
-  { cell: "E3", severity: "REVIEW", color: "amber" as const, desc: "COGS growth (12.0%) exceeds revenue growth — margin compression warrants MD&A explanation." },
-  { cell: "B7", severity: "SEC SCRUTINY", color: "blue" as const, desc: "Zero goodwill movement in two consecutive periods. 34% of sector comment letters flag this pattern." },
-  { cell: "D8", severity: "REVIEW", color: "amber" as const, desc: "Intangible asset decrease of $1,210M without amortization schedule disclosure." },
-];
-
-const checklistItems = [
-  { text: "Annual impairment test performed", mapped: true, peerPct: "9/10" },
-  { text: "Reporting unit identification", mapped: true, peerPct: "8/10" },
-  { text: "Valuation methodology disclosed", mapped: true, peerPct: "7/10" },
-  { text: "Key assumptions described", mapped: true, peerPct: "7/10" },
-  { text: "Sensitivity analysis provided", mapped: false, peerPct: "6/10" },
-  { text: "Qualitative factors discussed", mapped: false, peerPct: "5/10" },
-  { text: "Triggering events assessment", mapped: false, peerPct: "4/10" },
-  { text: "Goodwill by segment", mapped: false, peerPct: "8/10" },
-  { text: "Prior period comparison", mapped: false, peerPct: "3/10" },
-];
+const reportTabs = ["All Reports", "Shared Reports", "Created By Me"];
 
 export default function ActionsTab() {
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    peer: true, variance: false, checklist: false,
-  });
-  const [selectedTopics, setSelectedTopics] = useState<string[]>(["Goodwill / Intangibles"]);
-  const [selectedPeers, setSelectedPeers] = useState<string[]>(["MSFT", "ORCL", "SAP"]);
-  const [dataType, setDataType] = useState("Both");
-  const [period, setPeriod] = useState("Latest");
-  const [injected, setInjected] = useState(false);
-  const [scanned, setScanned] = useState(false);
-  const [scanChecked, setScanChecked] = useState(scanChecks.map(() => true));
+  const [activeTab, setActiveTab] = useState("All Reports");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const toggle = (section: string) =>
-    setOpenSections(prev => ({ ...prev, [section]: !prev[section] }));
-
-  const toggleChip = (item: string, list: string[], setList: (v: string[]) => void) => {
-    setList(list.includes(item) ? list.filter(x => x !== item) : [...list, item]);
-  };
-
-  const SectionHeader = ({ id, label, badge }: { id: string; label: string; badge?: string }) => (
-    <button
-      className="w-full flex items-center justify-between px-3 py-2.5 bg-bg-surface border border-border rounded-lg font-inter text-[13px] font-semibold text-text-primary hover:bg-bg-elevated transition-colors"
-      onClick={() => toggle(id)}
-    >
-      <div className="flex items-center gap-2">
-        {openSections[id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        {label}
-      </div>
-      {badge && (
-        <span className="font-inter text-[10px] font-semibold bg-fr-amber-light border border-fr-amber-border text-fr-amber px-1.5 py-0.5 rounded">
-          {badge}
-        </span>
-      )}
-    </button>
+  const filtered = sampleReports.filter(r =>
+    r.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const colorMap = {
-    red: { bg: "bg-fr-red-light", border: "border-fr-red-border", text: "text-fr-red" },
-    amber: { bg: "bg-fr-amber-light", border: "border-fr-amber-border", text: "text-fr-amber" },
-    blue: { bg: "bg-fr-blue-light", border: "border-fr-blue-border", text: "text-fr-blue" },
-  };
-
   return (
-    <div className="flex-1 overflow-y-auto p-3 space-y-2">
-      {/* PEER INJECT */}
-      <div>
-        <SectionHeader id="peer" label="Peer Inject" />
-        {openSections.peer && (
-          <div className="mt-2 space-y-3 pl-1">
-            <div>
-              <label className="font-inter text-[10px] font-semibold text-text-disabled uppercase tracking-wider">Benchmarking Topic</label>
-              <div className="grid grid-cols-2 gap-1.5 mt-1.5">
-                {topics.map(t => (
-                  <button
-                    key={t}
-                    className={`text-left px-2.5 py-1.5 rounded-[20px] font-inter text-[11.5px] border transition-all ${
-                      selectedTopics.includes(t)
-                        ? "bg-fr-green-light border-fr-green/25 text-text-green font-semibold"
-                        : "bg-bg-elevated border-border text-text-secondary hover:border-border-strong"
-                    }`}
-                    onClick={() => toggleChip(t, selectedTopics, setSelectedTopics)}
-                  >
-                    {t}
-                  </button>
-                ))}
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+
+      {/* ── Template section ── */}
+      <div className="shrink-0 px-4 pt-4 pb-3 border-b border-zinc-100">
+
+        {/* Section header */}
+        <div className="mb-3">
+          <p className="font-inter text-[12.5px] font-semibold text-text-primary">
+            Select template to create peer grid
+          </p>
+        </div>
+
+        {/* Horizontally scrollable template cards */}
+        <div className="flex gap-2.5 overflow-x-auto pb-1 -mx-1 px-1" style={{ scrollbarWidth: "none" }}>
+          {templates.map(({ id, icon: Icon, title, desc }) => (
+            <button
+              key={id}
+              className="shrink-0 w-[160px] flex flex-col items-start gap-2.5 p-3.5 rounded-xl border border-zinc-200 bg-white hover:border-fr-green/40 hover:bg-fr-green-light/20 transition-all text-left shadow-sm group"
+            >
+              {/* Icon box */}
+              <div className="w-10 h-10 rounded-lg border border-zinc-200 bg-zinc-50 flex items-center justify-center group-hover:border-fr-green/30 group-hover:bg-fr-green-light/40 transition-all">
+                <Icon size={18} className="text-zinc-400 group-hover:text-text-green transition-colors" />
               </div>
-            </div>
-
-            <div>
-              <label className="font-inter text-[10px] font-semibold text-text-disabled uppercase tracking-wider">Peers</label>
-              <div className="flex flex-wrap gap-1.5 mt-1.5">
-                {peers.map(p => (
-                  <button
-                    key={p}
-                    className={`px-2.5 py-1 rounded-[20px] font-inter text-[11.5px] border transition-all ${
-                      selectedPeers.includes(p)
-                        ? "bg-fr-green-light border-fr-green/25 text-text-green font-semibold"
-                        : "bg-bg-elevated border-border text-text-secondary"
-                    }`}
-                    onClick={() => toggleChip(p, selectedPeers, setSelectedPeers)}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="font-inter text-[10px] font-semibold text-text-disabled uppercase tracking-wider">Data Type</label>
-              <div className="flex bg-bg-elevated rounded-lg p-0.5 border border-border mt-1.5">
-                {["Numbers", "Language", "Both"].map(d => (
-                  <button
-                    key={d}
-                    className={`flex-1 py-1.5 font-inter text-[11.5px] font-medium rounded-md transition-colors ${
-                      dataType === d ? "bg-fr-green text-primary-foreground" : "text-text-secondary"
-                    }`}
-                    onClick={() => setDataType(d)}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="font-inter text-[10px] font-semibold text-text-disabled uppercase tracking-wider">Period</label>
-              <div className="flex bg-bg-elevated rounded-lg p-0.5 border border-border mt-1.5">
-                {["Latest", "YoY Compare", "3-Period"].map(p => (
-                  <button
-                    key={p}
-                    className={`flex-1 py-1.5 font-inter text-[11.5px] font-medium rounded-md transition-colors ${
-                      period === p ? "bg-fr-green text-primary-foreground" : "text-text-secondary"
-                    }`}
-                    onClick={() => setPeriod(p)}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="font-inter text-[10px] font-semibold text-text-disabled uppercase tracking-wider">Insert At</label>
-              <input
-                defaultValue="B14"
-                className="mt-1.5 w-full bg-bg-input border border-border rounded-[7px] px-3 py-1.5 font-inter text-[12px] text-text-primary focus:border-fr-green focus:outline-none"
-              />
-            </div>
-
-            <div className="bg-bg-elevated border border-border rounded-md px-2.5 py-2">
-              <span className="font-inter text-[11.5px] text-text-secondary">5 rows × 4 columns will be inserted at B14</span>
-            </div>
-
-            {!injected ? (
-              <button
-                className="w-full bg-fr-green text-primary-foreground font-inter text-[13px] font-semibold py-2 rounded-lg hover:bg-fr-green-mid transition-colors"
-                onClick={() => setInjected(true)}
-              >
-                ⬇ Inject into Sheet
-              </button>
-            ) : (
               <div>
-                <div className="bg-fr-green-light border border-fr-green/25 rounded-lg px-3 py-2">
-                  <span className="font-inter text-[12px] text-text-green">✓ 20 cells injected at B14</span>
-                </div>
-                <button className="mt-1.5 w-full font-inter text-[12px] text-text-secondary border border-border-strong rounded-md py-1.5 hover:bg-bg-elevated transition-colors">
-                  Refresh data
-                </button>
+                <p className="font-inter text-[12px] font-semibold text-text-primary leading-snug">{title}</p>
+                <p className="font-inter text-[10.5px] text-zinc-400 leading-relaxed mt-0.5 line-clamp-2">{desc}</p>
               </div>
-            )}
-          </div>
-        )}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* VARIANCE SCAN */}
-      <div>
-        <SectionHeader id="variance" label="Variance Scan" badge={scanned ? "5 flags" : undefined} />
-        {openSections.variance && (
-          <div className="mt-2 space-y-3 pl-1">
-            <button className="w-full border border-dashed border-border-strong rounded-md py-2.5 font-inter text-[12px] text-text-secondary hover:bg-bg-elevated transition-colors">
-              📐 Select range in sheet…
-            </button>
-            <button className="font-inter text-[11px] text-text-green hover:underline">
-              Auto-detect used range
-            </button>
+      {/* ── Reports section ── */}
+      <div className="flex flex-col flex-1 overflow-hidden">
 
-            <div className="space-y-1.5">
-              {scanChecks.map((check, i) => (
-                <label key={i} className="flex items-start gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={scanChecked[i]}
-                    onChange={() => {
-                      const next = [...scanChecked];
-                      next[i] = !next[i];
-                      setScanChecked(next);
-                    }}
-                    className="mt-0.5 accent-[hsl(152,64%,30%)]"
-                  />
-                  <span className="font-inter text-[12px] text-text-primary">{check}</span>
-                </label>
-              ))}
+        {/* Tabs row */}
+        <div className="flex items-center border-b border-zinc-100 shrink-0 px-4">
+          {reportTabs.map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`relative py-3 mr-5 font-inter text-[12.5px] transition-colors ${
+                activeTab === tab
+                  ? "font-semibold text-text-green"
+                  : "text-zinc-400 hover:text-zinc-600"
+              }`}
+            >
+              {tab}
+              {activeTab === tab && (
+                <span className="absolute bottom-0 inset-x-0 h-[2px] bg-fr-green rounded-t-full" />
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* Search + Sort row */}
+        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-zinc-100 shrink-0">
+          <div className="flex-1 flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 focus-within:ring-2 focus-within:ring-fr-green/20 transition-all">
+            <Search size={12} className="text-zinc-400 shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search"
+              className="flex-1 bg-transparent font-inter text-[12px] text-text-primary placeholder:text-zinc-400 focus:outline-none"
+            />
+          </div>
+          <button className="inline-flex items-center gap-1.5 font-inter text-[11.5px] text-zinc-500 border border-zinc-200 rounded-lg px-3 py-1.5 hover:bg-zinc-50 transition-colors whitespace-nowrap">
+            Sort by: Latest first <ChevronDown size={11} />
+          </button>
+        </div>
+
+        {/* Reports list */}
+        <div className="flex-1 overflow-y-auto">
+          {filtered.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full gap-3 text-center px-8">
+              <div className="w-12 h-12 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-center">
+                <LayoutGrid size={20} className="text-zinc-300" />
+              </div>
+              <div>
+                <p className="font-inter text-[13px] font-semibold text-zinc-400">No reports found</p>
+                <p className="font-inter text-[11.5px] text-zinc-300 mt-0.5">
+                  {searchQuery ? "Try a different search term" : "Use a template above to create your first grid report"}
+                </p>
+              </div>
             </div>
-
-            {!scanned ? (
-              <button
-                className="w-full bg-fr-green text-primary-foreground font-inter text-[13px] font-semibold py-2 rounded-lg hover:bg-fr-green-mid transition-colors"
-                onClick={() => setScanned(true)}
-              >
-                🔍 Run Variance Scan
-              </button>
-            ) : (
-              <div className="space-y-2">
-                {varianceResults.map((r, i) => {
-                  const c = colorMap[r.color];
-                  return (
-                    <div key={i} className={`${c.bg} border ${c.border} rounded-lg px-3 py-2.5`}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-inter text-[11px] font-bold text-text-green">{r.cell}</span>
-                        <span className={`font-inter text-[9px] font-bold ${c.text} ${c.bg} border ${c.border} px-1.5 py-0.5 rounded`}>
-                          {r.severity}
+          ) : (
+            <div className="p-4 space-y-2">
+              {filtered.map(report => (
+                <button
+                  key={report.id}
+                  className="w-full text-left rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 px-4 py-3 transition-colors shadow-sm group"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-lg border border-zinc-200 bg-zinc-50 flex items-center justify-center shrink-0 mt-0.5 group-hover:border-fr-green/30 group-hover:bg-fr-green-light/30 transition-all">
+                      <LayoutGrid size={14} className="text-zinc-400 group-hover:text-text-green transition-colors" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-inter text-[12.5px] font-semibold text-text-primary truncate">{report.title}</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="font-inter text-[11px] text-zinc-400">{report.template}</span>
+                        <span className="text-zinc-200">·</span>
+                        <span className="inline-flex items-center gap-1 font-inter text-[11px] text-zinc-400">
+                          <Clock size={9} />{report.date}
                         </span>
                       </div>
-                      <p className="font-inter text-[12px] text-text-primary leading-relaxed">{r.desc}</p>
-                      <button className="font-inter text-[11px] text-text-green mt-1.5 hover:underline">Ask Fina →</button>
+                      <div className="flex gap-1 mt-1.5">
+                        {report.peers.map(p => (
+                          <span
+                            key={p}
+                            className="inline-flex font-inter text-[10px] font-semibold bg-fr-green-light border border-fr-green/20 text-text-green px-1.5 py-0.5 rounded-md"
+                          >
+                            {p}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                  );
-                })}
-                <button className="w-full font-inter text-[12px] text-text-secondary border border-border-strong rounded-md py-1.5 hover:bg-bg-elevated transition-colors">
-                  Export flags to new sheet
+                  </div>
                 </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* CHECKLIST MAP */}
-      <div>
-        <SectionHeader id="checklist" label="Checklist Map" badge="4/9" />
-        {openSections.checklist && (
-          <div className="mt-2 space-y-3 pl-1">
-            <select className="w-full bg-bg-input border border-border rounded-[7px] px-3 py-1.5 font-inter text-[12px] text-text-primary focus:border-fr-green focus:outline-none">
-              <option>ASC 350 — Goodwill / Intangibles</option>
-              <option>ASC 842 — Leases</option>
-              <option>ASC 718 — Stock Compensation</option>
-              <option>ASC 740 — Income Tax</option>
-            </select>
-
-            {/* Progress ring */}
-            <div className="flex flex-col items-center py-2">
-              <svg width="64" height="64" viewBox="0 0 64 64">
-                <circle cx="32" cy="32" r="28" fill="none" stroke="hsl(var(--border))" strokeWidth="4" />
-                <circle
-                  cx="32" cy="32" r="28" fill="none"
-                  stroke="hsl(var(--green))" strokeWidth="4"
-                  strokeDasharray={`${(4 / 9) * 176} 176`}
-                  strokeLinecap="round"
-                  transform="rotate(-90 32 32)"
-                />
-              </svg>
-              <span className="font-lora text-[16px] font-semibold text-text-green -mt-10">4/9</span>
-              <span className="font-inter text-[10px] text-text-disabled mt-5">items mapped</span>
-            </div>
-
-            <div className="space-y-1">
-              {checklistItems.map((item, i) => (
-                <div
-                  key={i}
-                  className={`bg-bg-surface border border-border rounded-md px-3 py-2 flex items-center justify-between border-l-2 ${
-                    item.mapped ? "border-l-fr-green" : "border-l-fr-red"
-                  }`}
-                >
-                  <div>
-                    <p className="font-inter text-[12px] text-text-primary">{item.text}</p>
-                    <p className="font-inter text-[10px] text-text-disabled">{item.peerPct} peers include this</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${item.mapped ? "bg-fr-green" : "bg-fr-red"}`} />
-                    {!item.mapped && (
-                      <button className="font-inter text-[10px] text-text-secondary hover:text-text-green">Map to cell</button>
-                    )}
-                  </div>
-                </div>
               ))}
             </div>
-
-            <button className="w-full font-inter text-[12px] text-text-secondary border border-border-strong rounded-md py-1.5 hover:bg-bg-elevated transition-colors">
-              ✨ Auto-map with Fina
-            </button>
-            <button className="w-full font-inter text-[12px] text-text-secondary border border-border-strong rounded-md py-1.5 hover:bg-bg-elevated transition-colors">
-              Export compliance memo →
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

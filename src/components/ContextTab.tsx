@@ -1,165 +1,255 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { useState, useRef } from "react";
+import { Search, X, Plus, Upload, FileText, BookOpen, Users, Info, Check } from "lucide-react";
 
-const commentSignals = [
-  {
-    topic: "Zero goodwill movement disclosure",
-    frequency: "Appeared in 34% of sector comment letters FY22–24",
-    excerpt: "\"Please tell us how you considered whether a triggering event occurred given the lack of any change in goodwill balance…\"",
-  },
-  {
-    topic: "Impairment test methodology",
-    frequency: "Appeared in 28% of sector comment letters FY22–24",
-    excerpt: "\"We note your goodwill impairment testing relies on qualitative assessment. Please describe the quantitative factors considered…\"",
-  },
-  {
-    topic: "Reporting unit aggregation",
-    frequency: "Appeared in 19% of sector comment letters FY22–24",
-    excerpt: "\"Please explain how you determined it is appropriate to aggregate components into a single reporting unit for goodwill testing…\"",
-  },
+const defaultPeers = [
+  { ticker: "MSFT", name: "Microsoft Corp." },
+  { ticker: "ORCL", name: "Oracle Corp." },
+  { ticker: "SAP", name: "SAP SE" },
+  { ticker: "GOOGL", name: "Alphabet Inc." },
 ];
 
-const checklistStatus = [
-  { text: "Annual impairment test performed", mapped: true },
-  { text: "Reporting unit identification", mapped: true },
-  { text: "Valuation methodology disclosed", mapped: true },
-  { text: "Key assumptions described", mapped: true },
-  { text: "Sensitivity analysis provided", mapped: false },
-  { text: "Qualitative factors discussed", mapped: false },
+const tickerSuggestions = [
+  { ticker: "ADBE", name: "Adobe Inc." },
+  { ticker: "CRM", name: "Salesforce Inc." },
+  { ticker: "INTU", name: "Intuit Inc." },
+  { ticker: "NOW", name: "ServiceNow Inc." },
+  { ticker: "AMZN", name: "Amazon.com Inc." },
+  { ticker: "META", name: "Meta Platforms Inc." },
+  { ticker: "SNOW", name: "Snowflake Inc." },
+  { ticker: "WDAY", name: "Workday Inc." },
 ];
+
+interface UploadedFile {
+  name: string;
+  size: string;
+  type: "document" | "handbook";
+}
 
 export default function ContextTab() {
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    peer: true, comment: true, checklist: true,
-  });
+  const [peers, setPeers] = useState(defaultPeers);
+  const [tickerSearch, setTickerSearch] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [addedTicker, setAddedTicker] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<UploadedFile[]>([
+    { name: "10-K FY2024 Draft.pdf", size: "2.4 MB", type: "document" },
+    { name: "MD&A Notes Q4.docx", size: "340 KB", type: "document" },
+  ]);
+  const [handbooks, setHandbooks] = useState<UploadedFile[]>([
+    { name: "Disclosure Checklist ASC 350.pdf", size: "1.1 MB", type: "handbook" },
+  ]);
 
-  const toggle = (s: string) => setOpenSections(p => ({ ...p, [s]: !p[s] }));
+  const docInputRef = useRef<HTMLInputElement>(null);
+  const handbookInputRef = useRef<HTMLInputElement>(null);
 
-  const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-    <span className="font-inter text-[10px] font-bold text-text-disabled uppercase tracking-[0.6px]">
-      {children}
-    </span>
+  const filtered = tickerSuggestions.filter(
+    s =>
+      !peers.find(p => p.ticker === s.ticker) &&
+      (s.ticker.toLowerCase().includes(tickerSearch.toLowerCase()) ||
+        s.name.toLowerCase().includes(tickerSearch.toLowerCase()))
   );
 
+  const addPeer = (peer: { ticker: string; name: string }) => {
+    setPeers(prev => [...prev, peer]);
+    setAddedTicker(peer.ticker);
+    setTickerSearch("");
+    setShowSuggestions(false);
+    setTimeout(() => setAddedTicker(null), 1800);
+  };
+
+  const removePeer = (ticker: string) => {
+    setPeers(prev => prev.filter(p => p.ticker !== ticker));
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, type: "document" | "handbook") => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const size = file.size > 1024 * 1024
+      ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
+      : `${Math.round(file.size / 1024)} KB`;
+    const entry: UploadedFile = { name: file.name, size, type };
+    if (type === "document") setDocuments(prev => [...prev, entry]);
+    else setHandbooks(prev => [...prev, entry]);
+    e.target.value = "";
+  };
+
   return (
-    <div className="flex-1 overflow-y-auto p-3 space-y-3">
-      {/* CELL IDENTITY */}
-      <div className="bg-bg-surface border border-border rounded-lg p-3">
-        <SectionLabel>Cell Identity</SectionLabel>
-        <p className="font-lora text-[14px] font-semibold text-text-primary mt-1.5">
-          Goodwill — ASC 350 (Intangibles)
+    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+
+      {/* Persistent context banner */}
+      <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 flex gap-3">
+        <Info size={15} className="text-blue-500 mt-0.5 shrink-0" />
+        <p className="font-inter text-[12px] text-blue-700 leading-relaxed">
+          Everything you add here — peers, documents, and handbooks — will be available as context <span className="font-semibold">across all your Fina chats</span>, automatically.
         </p>
-        <div className="mt-2 space-y-1.5">
-          <div className="flex gap-2 items-baseline">
-            <span className="font-inter text-[10px] text-text-disabled w-20">Classification</span>
-            <span className="font-lora text-[12px] text-text-primary">Balance sheet · intangible asset</span>
+      </div>
+
+      {/* PEERS */}
+      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border">
+          <Users size={14} className="text-text-green" />
+          <span className="font-inter text-[13px] font-semibold text-text-primary">Peer Companies</span>
+          <span className="ml-auto font-inter text-[11px] text-muted-foreground">{peers.length} added</span>
+        </div>
+
+        <div className="px-4 py-3 space-y-3">
+          {/* Current peers */}
+          <div className="flex flex-wrap gap-2">
+            {peers.map(p => (
+              <div
+                key={p.ticker}
+                className={`inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full border font-inter text-[12px] font-medium transition-all ${
+                  addedTicker === p.ticker
+                    ? "bg-fr-green-light border-fr-green/30 text-text-green"
+                    : "bg-muted border-border text-text-primary"
+                }`}
+              >
+                {addedTicker === p.ticker && <Check size={11} className="text-text-green" />}
+                <span>{p.ticker}</span>
+                <span className="text-muted-foreground font-normal hidden sm:inline">· {p.name.split(" ")[0]}</span>
+                <button
+                  onClick={() => removePeer(p.ticker)}
+                  className="ml-0.5 w-4 h-4 rounded-full flex items-center justify-center hover:bg-border transition-colors"
+                >
+                  <X size={9} className="text-muted-foreground" />
+                </button>
+              </div>
+            ))}
           </div>
-          <div className="flex gap-2 items-baseline">
-            <span className="font-inter text-[10px] text-text-disabled w-20">Period context</span>
-            <span className="font-lora text-[12px] text-text-primary">FY2024 vs FY2023 comparison detected</span>
-          </div>
-          <div className="flex gap-2 items-baseline">
-            <span className="font-inter text-[10px] text-text-disabled w-20">Confidence</span>
-            <span className="font-inter text-[9px] font-bold bg-fr-green-light border border-fr-green/25 text-text-green px-1.5 py-0.5 rounded">HIGH</span>
+
+          {/* Ticker search */}
+          <div className="relative">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring transition-all">
+              <Search size={13} className="text-muted-foreground shrink-0" />
+              <input
+                type="text"
+                value={tickerSearch}
+                onChange={e => { setTickerSearch(e.target.value); setShowSuggestions(true); }}
+                onFocus={() => setShowSuggestions(true)}
+                placeholder="Search ticker or company name…"
+                className="flex-1 bg-transparent font-inter text-[12.5px] text-text-primary placeholder:text-muted-foreground focus:outline-none"
+              />
+              {tickerSearch && (
+                <button onClick={() => { setTickerSearch(""); setShowSuggestions(false); }}>
+                  <X size={12} className="text-muted-foreground" />
+                </button>
+              )}
+            </div>
+
+            {showSuggestions && tickerSearch && filtered.length > 0 && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-background border border-border rounded-xl shadow-lg z-20 overflow-hidden">
+                {filtered.slice(0, 5).map(s => (
+                  <button
+                    key={s.ticker}
+                    className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-muted transition-colors text-left"
+                    onClick={() => addPeer(s)}
+                  >
+                    <div>
+                      <span className="font-inter text-[12.5px] font-semibold text-text-primary">{s.ticker}</span>
+                      <span className="font-inter text-[12px] text-muted-foreground ml-2">{s.name}</span>
+                    </div>
+                    <Plus size={13} className="text-text-green shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {showSuggestions && tickerSearch && filtered.length === 0 && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-background border border-border rounded-xl shadow-lg z-20 px-3 py-3">
+                <p className="font-inter text-[12px] text-muted-foreground text-center">No matches for "{tickerSearch}"</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* PEER SNAPSHOT */}
-      <div>
-        <button className="w-full flex items-center justify-between mb-1.5" onClick={() => toggle("peer")}>
-          <SectionLabel>Peer Snapshot</SectionLabel>
-          <div className="flex items-center gap-2">
-            <span className="font-inter text-[10px] text-text-green">Expand in Actions →</span>
-            {openSections.peer ? <ChevronDown size={12} className="text-text-disabled" /> : <ChevronRight size={12} className="text-text-disabled" />}
-          </div>
-        </button>
-        {openSections.peer && (
-          <div>
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="bg-excel-header">
-                  <th className="border border-excel-border px-2 py-1 font-inter text-[10px] font-semibold text-text-disabled text-left" />
-                  <th className="border border-excel-border px-2 py-1 font-inter text-[10px] font-semibold text-text-disabled bg-fr-green-light border-r-fr-green/25">You</th>
-                  <th className="border border-excel-border px-2 py-1 font-inter text-[10px] font-semibold text-text-disabled">MSFT</th>
-                  <th className="border border-excel-border px-2 py-1 font-inter text-[10px] font-semibold text-text-disabled">ORCL</th>
-                  <th className="border border-excel-border px-2 py-1 font-inter text-[10px] font-semibold text-text-disabled">SAP</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  { label: "Goodwill", you: "3,420", msft: "68,400", orcl: "44,200", sap: "12,350" },
-                  { label: "% Assets", you: "3.8%", msft: "14.2%", orcl: "21.8%", sap: "8.1%" },
-                  { label: "YoY Δ", you: "0.0%", msft: "+2.1%", orcl: "-1.4%", sap: "+5.3%" },
-                ].map((row, i) => (
-                  <tr key={i} className={i % 2 === 1 ? "bg-bg-surface" : ""}>
-                    <td className="border border-excel-border px-2 py-1 font-inter text-[10px] text-text-disabled">{row.label}</td>
-                    <td className="border border-excel-border px-2 py-1 font-lora text-[12.5px] text-text-primary bg-fr-green-light border-r-fr-green/25">{row.you}</td>
-                    <td className="border border-excel-border px-2 py-1 font-lora text-[12.5px] text-text-primary">{row.msft}</td>
-                    <td className="border border-excel-border px-2 py-1 font-lora text-[12.5px] text-text-primary">{row.orcl}</td>
-                    <td className="border border-excel-border px-2 py-1 font-lora text-[12.5px] text-text-primary">{row.sap}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <span className="font-inter text-[10px] text-text-disabled mt-1 block">Latest 10-K filings · Finrep EDGAR</span>
-          </div>
-        )}
-      </div>
+      {/* DOCUMENTS */}
+      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border">
+          <FileText size={14} className="text-text-green" />
+          <span className="font-inter text-[13px] font-semibold text-text-primary">Documents</span>
+          <span className="ml-auto font-inter text-[11px] text-muted-foreground">{documents.length} uploaded</span>
+        </div>
 
-      {/* COMMENT LETTER SIGNALS */}
-      <div>
-        <button className="w-full flex items-center justify-between mb-1.5" onClick={() => toggle("comment")}>
-          <SectionLabel>Comment Letter Signals</SectionLabel>
-          {openSections.comment ? <ChevronDown size={12} className="text-text-disabled" /> : <ChevronRight size={12} className="text-text-disabled" />}
-        </button>
-        {openSections.comment && (
-          <div className="space-y-2">
-            {commentSignals.map((s, i) => (
-              <div key={i} className="bg-fr-blue-light border border-fr-blue-border border-l-[3px] border-l-fr-blue rounded-r-lg px-3 py-2.5">
-                <p className="font-inter text-[11.5px] font-semibold text-text-primary">{s.topic}</p>
-                <p className="font-inter text-[10px] text-text-disabled mt-0.5">{s.frequency}</p>
-                <p className="font-lora text-[12px] italic text-text-secondary mt-1.5 leading-relaxed">{s.excerpt}</p>
-                <button className="font-inter text-[10px] text-text-green mt-1 hover:underline">Read full thread →</button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+        <div className="px-4 py-3 space-y-2">
+          <p className="font-inter text-[11.5px] text-muted-foreground">
+            10-Ks, 10-Qs, earnings releases, MD&A drafts — Fina will reference these in context.
+          </p>
 
-      {/* ASC CHECKLIST STATUS */}
-      <div>
-        <button className="w-full flex items-center justify-between mb-1.5" onClick={() => toggle("checklist")}>
-          <div>
-            <SectionLabel>ASC Checklist Status</SectionLabel>
-            <span className="font-inter text-[10px] text-text-disabled ml-2">ASC 350-20 · 4/9 mapped</span>
-          </div>
-          {openSections.checklist ? <ChevronDown size={12} className="text-text-disabled" /> : <ChevronRight size={12} className="text-text-disabled" />}
-        </button>
-        {openSections.checklist && (
-          <div>
-            <div className="space-y-0.5">
-              {checklistStatus.map((item, i) => (
-                <div key={i} className="flex items-center gap-2 bg-bg-surface py-1.5 px-2 border-b border-border">
-                  {item.mapped ? (
-                    <span className="text-text-green text-[12px]">✓</span>
-                  ) : (
-                    <span className="w-3 h-3 rounded-full border border-border-strong" />
-                  )}
-                  <span className={`font-inter text-[11.5px] ${item.mapped ? "text-text-primary" : "text-text-disabled"}`}>
-                    {item.text}
-                  </span>
-                </div>
-              ))}
-              <div className="py-1 px-2">
-                <span className="font-inter text-[10px] text-text-disabled">+ 3 more</span>
+          {documents.map((doc, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-3 py-2.5">
+              <FileText size={14} className="text-text-green shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="font-inter text-[12.5px] text-text-primary font-medium truncate">{doc.name}</p>
+                <p className="font-inter text-[10.5px] text-muted-foreground">{doc.size}</p>
               </div>
+              <button
+                onClick={() => setDocuments(prev => prev.filter((_, idx) => idx !== i))}
+                className="w-6 h-6 rounded-md flex items-center justify-center hover:bg-border transition-colors"
+              >
+                <X size={11} className="text-muted-foreground" />
+              </button>
             </div>
-            <button className="font-inter text-[11px] text-text-green mt-2 hover:underline">
-              Open full checklist →
-            </button>
-          </div>
-        )}
+          ))}
+
+          <input
+            ref={docInputRef}
+            type="file"
+            accept=".pdf,.docx,.xlsx,.txt"
+            className="hidden"
+            onChange={e => handleFileUpload(e, "document")}
+          />
+          <button
+            onClick={() => docInputRef.current?.click()}
+            className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-border rounded-lg py-3 font-inter text-[12.5px] text-muted-foreground hover:border-fr-green/40 hover:text-text-green hover:bg-fr-green-light/30 transition-all"
+          >
+            <Upload size={13} /> Upload document
+          </button>
+        </div>
+      </div>
+
+      {/* HANDBOOKS */}
+      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border">
+          <BookOpen size={14} className="text-text-green" />
+          <span className="font-inter text-[13px] font-semibold text-text-primary">Handbooks & Checklists</span>
+          <span className="ml-auto font-inter text-[11px] text-muted-foreground">{handbooks.length} uploaded</span>
+        </div>
+
+        <div className="px-4 py-3 space-y-2">
+          <p className="font-inter text-[11.5px] text-muted-foreground">
+            Internal style guides, disclosure checklists, ASC references — Fina will follow your firm's standards.
+          </p>
+
+          {handbooks.map((hb, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-3 py-2.5">
+              <BookOpen size={14} className="text-text-green shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="font-inter text-[12.5px] text-text-primary font-medium truncate">{hb.name}</p>
+                <p className="font-inter text-[10.5px] text-muted-foreground">{hb.size}</p>
+              </div>
+              <button
+                onClick={() => setHandbooks(prev => prev.filter((_, idx) => idx !== i))}
+                className="w-6 h-6 rounded-md flex items-center justify-center hover:bg-border transition-colors"
+              >
+                <X size={11} className="text-muted-foreground" />
+              </button>
+            </div>
+          ))}
+
+          <input
+            ref={handbookInputRef}
+            type="file"
+            accept=".pdf,.docx,.xlsx,.txt"
+            className="hidden"
+            onChange={e => handleFileUpload(e, "handbook")}
+          />
+          <button
+            onClick={() => handbookInputRef.current?.click()}
+            className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-border rounded-lg py-3 font-inter text-[12.5px] text-muted-foreground hover:border-fr-green/40 hover:text-text-green hover:bg-fr-green-light/30 transition-all"
+          >
+            <Upload size={13} /> Upload handbook or checklist
+          </button>
+        </div>
       </div>
     </div>
   );
